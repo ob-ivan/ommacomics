@@ -57,7 +57,7 @@ class ChapterRepository
             ->andWhere('c.isDeleted = false')
             ->setParameter('isPublic', $isPublic)
             ->orderBy('c.id', 'DESC')
-            ->setMaxResults(10)
+            ->setMaxResults(15)
             ->getQuery()
             ->getResult()
         ;
