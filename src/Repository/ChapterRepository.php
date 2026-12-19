@@ -2,6 +2,7 @@
 namespace App\Repository;
 
 use App\Entity\Chapter;
+use App\Entity\ChapterGroup;
 use Doctrine\ORM\EntityManagerInterface;
 
 class ChapterRepository
@@ -58,6 +59,45 @@ class ChapterRepository
             ->setParameter('isPublic', $isPublic)
             ->orderBy('c.id', 'DESC')
             ->setMaxResults(15)
+            ->getQuery()
+            ->getResult()
+        ;
+    }
+
+    /**
+     * Return the newest non-deleted chapters in a group with the requested visibility.
+     *
+     * @return Chapter[]
+     */
+    public function findByGroupAndIsPublic(ChapterGroup $group, bool $isPublic)
+    {
+        return $this->repository->createQueryBuilder('c')
+            ->andWhere('c.chapterGroup = :group')
+            ->andWhere('c.isPublic = :isPublic')
+            ->andWhere('c.isDeleted = false')
+            ->setParameter('group', $group)
+            ->setParameter('isPublic', $isPublic)
+            ->orderBy('c.id', 'DESC')
+            ->setMaxResults(10)
+            ->getQuery()
+            ->getResult()
+        ;
+    }
+
+    /**
+     * Return the newest non-deleted chapters that do not belong to a group.
+     *
+     * @return Chapter[]
+     */
+    public function findUngroupedByIsPublic(bool $isPublic)
+    {
+        return $this->repository->createQueryBuilder('c')
+            ->andWhere('c.chapterGroup IS NULL')
+            ->andWhere('c.isPublic = :isPublic')
+            ->andWhere('c.isDeleted = false')
+            ->setParameter('isPublic', $isPublic)
+            ->orderBy('c.id', 'DESC')
+            ->setMaxResults(10)
             ->getQuery()
             ->getResult()
         ;

@@ -9,6 +9,7 @@
         {% if is_granted('ROLE_AUTHOR') %}
             <div class="author-action-list">
                 <a href="{{ path('upload') }}">Upload a new chapter</a>
+                <a href="{{ path('group_create') }}">Create a chapter group</a>
                 <a href="{{ path('recycle-bin') }}">
                     View the recycle bin
                     {% if recycleBinCount is not null %}
@@ -19,9 +20,13 @@
         {% endif %}
         <h2>Recent chapters</h2>
         <div>
+            {% for chapterGroup in publicChapterGroups %}
+                <h3>{{ chapterGroup.group.name }}</h3>
+                {{ include('comics/_chapter_list.html.twig', { chapters: chapterGroup.chapters }) }}
+            {% endfor %}
             {% if publicChapters is not empty %}
                 {{ include('comics/_chapter_list.html.twig', { chapters: publicChapters }) }}
-            {% else %}
+            {% elseif publicChapterGroups is empty %}
                 <p>No published chapters yet!</p>
                 <p>
                     Be the first to publish a chapter:
@@ -32,9 +37,13 @@
         {% if is_granted('ROLE_AUTHOR') %}
             <h2>My chapters</h2>
             <div>
+                {% for chapterGroup in privateChapterGroups %}
+                    <h3>{{ chapterGroup.group.name }}</h3>
+                    {{ include('comics/_chapter_list.html.twig', { chapters: chapterGroup.chapters, links: ['edit'] }) }}
+                {% endfor %}
                 {% if privateChapters is not empty %}
                     {{ include('comics/_chapter_list.html.twig', { chapters: privateChapters, links: ['edit'] }) }}
-                {% else %}
+                {% elseif privateChapterGroups is empty %}
                     <p>No uploaded chapters yet!</p>
                     <p>
                         It's okay, you can fix that here:

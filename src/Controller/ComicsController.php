@@ -2,6 +2,8 @@
 namespace App\Controller;
 
 use App\Entity\Chapter;
+use App\Entity\ChapterGroup;
+use App\Form\ChapterGroupType;
 use App\Form\EditType;
 use App\Form\UploadType;
 use App\Repository\ChapterRepository;
@@ -27,23 +29,55 @@ class ComicsController extends AbstractController
     /**
      * @Route("/", name="main")
      */
-    public function main(ChapterRepository $chapterRepository)
+    public function main(ChapterRepository $chapterRepository, EntityManagerInterface $entityManager)
     {
-        $publicChapters = $chapterRepository->findByIsPublic(true);
+        $groups = $entityManager->getRepository(ChapterGroup::class)->findBy([], ['id' => 'ASC']);
+        $publicChapterGroups = $this->getGroupedChapters($groups, $chapterRepository, true);
+        $publicChapters = $chapterRepository->findUngroupedByIsPublic(true);
         $privateChapters = [];
+        $privateChapterGroups = [];
         $recycleBinCount = null;
         if ($this->isGranted('ROLE_AUTHOR')) {
-            $privateChapters = $chapterRepository->findByIsPublic(false);
+            $privateChapterGroups = $this->getGroupedChapters($groups, $chapterRepository, false);
+            $privateChapters = $chapterRepository->findUngroupedByIsPublic(false);
             $recycleBinCount = $chapterRepository->getCountIsDeleted();
         }
         return $this->render(
             'comics/main.html.twig',
             [
                 'publicChapters' => $publicChapters,
+                'publicChapterGroups' => $publicChapterGroups,
                 'privateChapters' => $privateChapters,
+                'privateChapterGroups' => $privateChapterGroups,
                 'recycleBinCount' => $recycleBinCount,
             ]
         );
+    }
+
+    /**
+     * @Route("/groups/new", name="group_create")
+     */
+    public function createGroup(EntityManagerInterface $entityManager, Request $request)
+    {
+        $this->denyAccessUnlessGranted(
+            'ROLE_AUTHOR',
+            null,
+            'Creating a chapter group is only available for authors'
+        );
+        $group = new ChapterGroup();
+        $form = $this->createForm(ChapterGroupType::class, $group);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $entityManager->persist($group);
+            $entityManager->flush();
+            $this->addFlash('info', 'Your chapter group was created.');
+
+            return $this->redirect($this->generateUrl('main'));
+        }
+
+        return $this->render('comics/group.html.twig', [
+            'form' => $form->createView(),
+        ]);
     }
 
     /**
@@ -255,6 +289,26 @@ class ComicsController extends AbstractController
     private function generateUniqueFileName()
     {
         return date('Ymd-His-') . preg_replace('/\W/', '', base64_encode(random_bytes(6)));
+    }
+
+    /**
+     * @param ChapterGroup[] $groups
+     * @return array
+     */
+    private function getGroupedChapters(array $groups, ChapterRepository $chapterRepository, bool $isPublic): array
+    {
+        $groupedChapters = [];
+        foreach ($groups as $group) {
+            $chapters = $chapterRepository->findByGroupAndIsPublic($group, $isPublic);
+            if ($chapters) {
+                $groupedChapters[] = [
+                    'group' => $group,
+                    'chapters' => $chapters,
+                ];
+            }
+        }
+
+        return $groupedChapters;
     }
 
     /**

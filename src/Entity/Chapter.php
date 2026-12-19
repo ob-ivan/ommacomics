@@ -52,6 +52,12 @@ class Chapter
      */
     private $isHorizontal;
 
+    /**
+     * @ORM\ManyToOne(targetEntity="ChapterGroup")
+     * @ORM\JoinColumn(name="group_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
+     */
+    private $chapterGroup;
+
     public function getId()
     {
         return $this->id;
@@ -125,6 +131,18 @@ class Chapter
     public function setIsHorizontal(bool $isHorizontal): self
     {
         $this->isHorizontal = $isHorizontal;
+
+        return $this;
+    }
+
+    public function getChapterGroup(): ?ChapterGroup
+    {
+        return $this->chapterGroup;
+    }
+
+    public function setChapterGroup(?ChapterGroup $chapterGroup): self
+    {
+        $this->chapterGroup = $chapterGroup;
 
         return $this;
     }
