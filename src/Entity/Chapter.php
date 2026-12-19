@@ -53,7 +53,7 @@ class Chapter
     private $isHorizontal;
 
     /**
-     * @ORM\ManyToOne(targetEntity="ChapterGroup")
+     * @ORM\ManyToOne(targetEntity="App\Entity\ChapterGroup")
      * @ORM\JoinColumn(name="group_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
      */
     private $chapterGroup;
