@@ -4,6 +4,7 @@ namespace App\Tests\Controller;
 use App\Entity\Chapter;
 use App\Entity\ChapterGroup;
 use App\Form\EditType;
+use App\Form\UploadType;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -48,6 +49,62 @@ class ComicsControllerTest extends WebTestCase
 
         $this->assertTrue($form->isSynchronized());
         $this->assertSame($group, $chapter->getChapterGroup());
+    }
+
+    public function testAuthorCanManageGroupsAndChooseOneWhenUploading()
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        $entityManager = $this->createSchema();
+        $client->loginUser(new User('neko', 'password', ['ROLE_AUTHOR']));
+        $group = (new ChapterGroup())->setName('Introduction');
+        $entityManager->persist($group);
+        $entityManager->flush();
+
+        $crawler = $client->request('GET', '/groups');
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertSame(1, $crawler->filter('a:contains("Rename")')->count());
+        $this->assertSame(1, $crawler->filter('button:contains("Delete")')->count());
+
+        $crawler = $client->request('GET', '/groups/' . $group->getId() . '/edit');
+        $form = $crawler->selectButton('Save')->form();
+        $form['chapter_group[name]'] = 'Prologue';
+        $client->submit($form);
+        $this->assertSame('Prologue', $group->getName());
+
+        $crawler = $client->request('GET', '/upload');
+        $this->assertSame(200, $client->getResponse()->getStatusCode());
+        $this->assertSame(
+            1,
+            $crawler->filter('select[name="upload[chapterGroup]"] option:contains("Prologue")')->count()
+        );
+
+        $form = static::getContainer()->get('form.factory')->create(UploadType::class);
+        $this->assertTrue($form->has('chapterGroup'));
+    }
+
+    public function testDeletingGroupLeavesItsChaptersUngrouped()
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        $entityManager = $this->createSchema();
+        $client->loginUser(new User('neko', 'password', ['ROLE_AUTHOR']));
+        $group = (new ChapterGroup())->setName('Introduction');
+        $chapter = $this->createChapter('chapter-folder', 'First chapter');
+        $chapter->setChapterGroup($group);
+        $entityManager->persist($group);
+        $entityManager->persist($chapter);
+        $entityManager->flush();
+
+        $crawler = $client->request('GET', '/groups');
+        $client->submit($crawler->filter('form')->form());
+
+        $this->assertTrue($client->getResponse()->isRedirect('/groups'));
+        $entityManager->clear();
+        $this->assertNull($entityManager->getRepository(ChapterGroup::class)->find($group->getId()));
+        $this->assertNull(
+            $entityManager->getRepository(Chapter::class)->findOneBy(['folder' => 'chapter-folder'])->getChapterGroup()
+        );
     }
 
     public function testMainShowsTenNewestChaptersPerGroupAndUngroupedChapters()
