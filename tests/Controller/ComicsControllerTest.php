@@ -5,7 +5,9 @@ use App\Entity\Chapter;
 use App\Entity\ChapterGroup;
 use App\Form\EditType;
 use App\Form\UploadType;
+use App\Repository\ChapterRepository;
 use DateTime;
+use Doctrine\DBAL\Logging\DebugStack;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Component\Security\Core\User\User;
@@ -143,6 +145,61 @@ class ComicsControllerTest extends WebTestCase
             return $node->text();
         });
         $this->assertSame(['Introduction', 'Other chapters'], $headings);
+    }
+
+    public function testGroupedChaptersAreFetchedInOneQueryPerVisibility()
+    {
+        static::createClient();
+        $entityManager = $this->createSchema();
+        $first = (new ChapterGroup())->setName('First');
+        $second = (new ChapterGroup())->setName('Second');
+        $empty = (new ChapterGroup())->setName('Empty');
+        foreach ([$first, $second, $empty] as $group) {
+            $entityManager->persist($group);
+        }
+        for ($i = 1; $i <= 12; $i++) {
+            foreach ([true, false] as $isPublic) {
+                $name = ($isPublic ? 'Public ' : 'Private ') . sprintf('%02d', $i);
+                $chapter = $this->createChapter($name, $name)->setChapterGroup($first)->setIsPublic($isPublic);
+                $entityManager->persist($chapter);
+            }
+        }
+        foreach ([true, false] as $isPublic) {
+            $name = $isPublic ? 'Second public' : 'Second private';
+            $entityManager->persist(
+                $this->createChapter($name, $name)->setChapterGroup($second)->setIsPublic($isPublic)
+            );
+            $entityManager->persist(
+                $this->createChapter('deleted ' . $name, 'Deleted')
+                    ->setChapterGroup($first)->setIsPublic($isPublic)->setIsDeleted(true)
+            );
+            $entityManager->persist($this->createChapter('ungrouped ' . $name, 'Ungrouped')->setIsPublic($isPublic));
+        }
+        $entityManager->flush();
+
+        $repository = static::getContainer()->get(ChapterRepository::class);
+        $logger = new DebugStack();
+        $entityManager->getConnection()->getConfiguration()->setSQLLogger($logger);
+        foreach ([true, false] as $isPublic) {
+            $logger->queries = [];
+            $groups = $repository->findGroupedByIsPublic($isPublic);
+            $this->assertCount(1, $logger->queries);
+            $this->assertCount(2, $groups);
+            $names = array_map(function (Chapter $chapter) {
+                return $chapter->getDisplayName();
+            }, $groups[$first->getId()]);
+            $expected = [];
+            for ($i = 12; $i >= 3; $i--) {
+                $expected[] = ($isPublic ? 'Public ' : 'Private ') . sprintf('%02d', $i);
+            }
+            $this->assertSame($expected, $names);
+            $this->assertCount(1, $groups[$second->getId()]);
+            $this->assertSame(
+                $isPublic ? 'Second public' : 'Second private',
+                $groups[$second->getId()][0]->getDisplayName()
+            );
+        }
+        $entityManager->getConnection()->getConfiguration()->setSQLLogger(null);
     }
 
     public function testGroupOrderCanBeChangedAndPersistsOnTheHomepage()

@@ -2,7 +2,6 @@
 namespace App\Repository;
 
 use App\Entity\Chapter;
-use App\Entity\ChapterGroup;
 use Doctrine\ORM\EntityManagerInterface;
 
 class ChapterRepository
@@ -65,23 +64,35 @@ class ChapterRepository
     }
 
     /**
-     * Return the newest non-deleted chapters in a group with the requested visibility.
+     * Return the ten newest non-deleted chapters per group with the requested visibility.
      *
-     * @return Chapter[]
+     * @return Chapter[][] Chapters indexed by group ID
      */
-    public function findByGroupAndIsPublic(ChapterGroup $group, bool $isPublic)
+    public function findGroupedByIsPublic(bool $isPublic)
     {
-        return $this->repository->createQueryBuilder('c')
-            ->andWhere('c.chapterGroup = :group')
+        $newerChapters = $this->repository->createQueryBuilder('newer')
+            ->select('COUNT(newer.id)')
+            ->where('IDENTITY(newer.chapterGroup) = IDENTITY(c.chapterGroup)')
+            ->andWhere('newer.isPublic = c.isPublic')
+            ->andWhere('newer.isDeleted = false')
+            ->andWhere('newer.id > c.id');
+
+        $chapters = $this->repository->createQueryBuilder('c')
+            ->andWhere('c.chapterGroup IS NOT NULL')
             ->andWhere('c.isPublic = :isPublic')
             ->andWhere('c.isDeleted = false')
-            ->setParameter('group', $group)
+            ->andWhere('(' . $newerChapters->getDQL() . ') < 10')
             ->setParameter('isPublic', $isPublic)
             ->orderBy('c.id', 'DESC')
-            ->setMaxResults(10)
             ->getQuery()
-            ->getResult()
-        ;
+            ->getResult();
+
+        $groupedChapters = [];
+        foreach ($chapters as $chapter) {
+            $groupedChapters[$chapter->getChapterGroup()->getId()][] = $chapter;
+        }
+
+        return $groupedChapters;
     }
 
     /**

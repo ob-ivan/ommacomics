@@ -417,8 +417,12 @@ class ComicsController extends AbstractController
     private function getGroupedChapters(array $groups, ChapterRepository $chapterRepository, bool $isPublic): array
     {
         $groupedChapters = [];
+        if (!$groups) {
+            return $groupedChapters;
+        }
+        $chaptersByGroup = $chapterRepository->findGroupedByIsPublic($isPublic);
         foreach ($groups as $group) {
-            $chapters = $chapterRepository->findByGroupAndIsPublic($group, $isPublic);
+            $chapters = $chaptersByGroup[$group->getId()] ?? [];
             if ($chapters) {
                 $groupedChapters[] = [
                     'group' => $group,
