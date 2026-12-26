@@ -225,6 +225,7 @@ class ComicsControllerTest extends WebTestCase
         $entityManager = static::getContainer()->get('doctrine')->getManager();
         $entityManager->getConnection()->executeStatement('PRAGMA foreign_keys = ON');
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $entityManager->getConnection()->executeStatement('PRAGMA foreign_keys = ON');
         (new SchemaTool($entityManager))->createSchema($metadata);
 
         return $entityManager;
