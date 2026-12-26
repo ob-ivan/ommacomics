@@ -10,7 +10,6 @@ use DateTime;
 use Doctrine\DBAL\Logging\DebugStack;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
-use Symfony\Component\Security\Core\User\User;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 class ComicsControllerTest extends WebTestCase
@@ -29,9 +28,7 @@ class ComicsControllerTest extends WebTestCase
         $client = static::createClient();
         $client->disableReboot();
         $entityManager = $this->createSchema();
-        $client->loginUser(
-            static::getContainer()->get('security.user.provider.concrete.in_memory')->loadUserByIdentifier('neko')
-        );
+        $client->loginUser($this->getAuthor());
 
         $crawler = $client->request('GET', '/groups/new');
         $form = $crawler->selectButton('Save')->form();
@@ -60,7 +57,7 @@ class ComicsControllerTest extends WebTestCase
         $client = static::createClient();
         $client->disableReboot();
         $entityManager = $this->createSchema();
-        $client->loginUser(new User('neko', 'password', ['ROLE_AUTHOR']));
+        $client->loginUser($this->getAuthor());
         $group = (new ChapterGroup())->setName('Introduction');
         $entityManager->persist($group);
         $entityManager->flush();
@@ -95,7 +92,7 @@ class ComicsControllerTest extends WebTestCase
         $client = static::createClient();
         $client->disableReboot();
         $entityManager = $this->createSchema();
-        $client->loginUser(new User('neko', 'password', ['ROLE_AUTHOR']));
+        $client->loginUser($this->getAuthor());
         $group = (new ChapterGroup())->setName('Introduction');
         $chapter = $this->createChapter('chapter-folder', 'First chapter');
         $chapter->setChapterGroup($group);
@@ -119,7 +116,7 @@ class ComicsControllerTest extends WebTestCase
         $client = static::createClient();
         $client->disableReboot();
         $entityManager = $this->createSchema();
-        $client->loginUser(new User('neko', 'password', ['ROLE_AUTHOR']));
+        $client->loginUser($this->getAuthor());
         $group = (new ChapterGroup())->setName('Introduction');
         $entityManager->persist($group);
         for ($i = 1; $i <= 11; $i++) {
@@ -207,7 +204,7 @@ class ComicsControllerTest extends WebTestCase
         $client = static::createClient();
         $client->disableReboot();
         $entityManager = $this->createSchema();
-        $client->loginUser(new User('neko', 'password', ['ROLE_AUTHOR']));
+        $client->loginUser($this->getAuthor());
         $first = (new ChapterGroup())->setName('First')->setPosition(1);
         $second = (new ChapterGroup())->setName('Second')->setPosition(2);
         foreach ([$first, $second] as $group) {
@@ -249,7 +246,7 @@ class ComicsControllerTest extends WebTestCase
 
         $client->request('POST', '/groups/' . $group->getId() . '/move/down');
         $this->assertNotSame(200, $client->getResponse()->getStatusCode());
-        $client->loginUser(new User('neko', 'password', ['ROLE_AUTHOR']));
+        $client->loginUser($this->getAuthor());
         $client->request('POST', '/groups/' . $group->getId() . '/move/down', ['_token' => 'invalid']);
         $this->assertSame(403, $client->getResponse()->getStatusCode());
     }
@@ -282,10 +279,14 @@ class ComicsControllerTest extends WebTestCase
         $entityManager = static::getContainer()->get('doctrine')->getManager();
         $entityManager->getConnection()->executeStatement('PRAGMA foreign_keys = ON');
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
-        $entityManager->getConnection()->executeStatement('PRAGMA foreign_keys = ON');
         (new SchemaTool($entityManager))->createSchema($metadata);
 
         return $entityManager;
+    }
+
+    private function getAuthor()
+    {
+        return static::getContainer()->get('security.user.provider.concrete.in_memory')->loadUserByIdentifier('neko');
     }
 
     private function createChapter(string $folder, string $displayName): Chapter
