@@ -27,7 +27,9 @@ class ComicsControllerTest extends WebTestCase
         $client = static::createClient();
         $client->disableReboot();
         $entityManager = $this->createSchema();
-        $client->loginUser(new User('neko', 'password', ['ROLE_AUTHOR']));
+        $client->loginUser(
+            static::getContainer()->get('security.user.provider.concrete.in_memory')->loadUserByIdentifier('neko')
+        );
 
         $crawler = $client->request('GET', '/groups/new');
         $form = $crawler->selectButton('Save')->form();
