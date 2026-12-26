@@ -2,7 +2,9 @@
 namespace App\Form;
 
 use App\Entity\Chapter;
+use App\Entity\ChapterGroup;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\FileType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
@@ -32,6 +34,18 @@ class UploadType extends AbstractType
                 'label_attr' => ['class' => 'form__label'],
                 'required' => false,
                 'row_attr' => ['class' => 'form__row'],
+            ])
+            ->add('chapterGroup', EntityType::class, [
+                'class' => ChapterGroup::class,
+                'choice_label' => 'name',
+                'placeholder' => 'No group',
+                'label' => 'Group:',
+                'label_attr' => ['class' => 'form__label'],
+                'required' => false,
+                'row_attr' => ['class' => 'form__row'],
+                'query_builder' => function ($repository) {
+                    return $repository->createQueryBuilder('g')->orderBy('g.id', 'ASC');
+                },
             ])
             ->add('isPublic', CheckboxType::class, [
                 'attr' => ['class' => 'form__input'],

@@ -2,6 +2,7 @@
 namespace App\Form;
 
 use App\Entity\Chapter;
+use App\Entity\ChapterGroup;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;

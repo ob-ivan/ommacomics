@@ -1,0 +1,28 @@
+{% extends 'base.html.twig' %}
+
+{% block content %}
+    <div class="text-content">
+        <h1>Manage chapter groups</h1>
+        <div class="author-action-list">
+            <a href="{{ path('group_create') }}">Create a chapter group</a>
+        </div>
+        {% if groups is not empty %}
+            <ul>
+                {% for group in groups %}
+                    <li>
+                        {{ group.name }}
+                        <a href="{{ path('group_edit', { id: group.id }) }}">Rename</a>
+                        <form method="post" action="{{ path('group_delete', { id: group.id }) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('delete-group' ~ group.id) }}">
+                            <button type="submit">Delete</button>
+                        </form>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>No chapter groups yet.</p>
+        {% endif %}
+    </div>
+{% endblock %}
+
+{% block title %}Manage chapter groups - {{ parent() }}{% endblock %}

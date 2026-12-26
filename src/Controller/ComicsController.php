@@ -77,7 +77,79 @@ class ComicsController extends AbstractController
 
         return $this->render('comics/group.html.twig', [
             'form' => $form->createView(),
+            'title' => 'Create a chapter group',
         ]);
+    }
+
+    /**
+     * @Route("/groups", name="group_index")
+     */
+    public function listGroups(EntityManagerInterface $entityManager)
+    {
+        $this->denyAccessUnlessGranted(
+            'ROLE_AUTHOR',
+            null,
+            'Managing chapter groups is only available for authors'
+        );
+
+        return $this->render('comics/groups.html.twig', [
+            'groups' => $entityManager->getRepository(ChapterGroup::class)->findBy([], ['id' => 'ASC']),
+        ]);
+    }
+
+    /**
+     * @Route("/groups/{id}/edit", name="group_edit", requirements={"id"="\d+"})
+     */
+    public function editGroup($id, EntityManagerInterface $entityManager, Request $request)
+    {
+        $this->denyAccessUnlessGranted(
+            'ROLE_AUTHOR',
+            null,
+            'Managing chapter groups is only available for authors'
+        );
+        $group = $entityManager->getRepository(ChapterGroup::class)->find($id);
+        if (!$group) {
+            throw $this->createNotFoundException('Unknown chapter group');
+        }
+
+        $form = $this->createForm(ChapterGroupType::class, $group);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $entityManager->flush();
+            $this->addFlash('info', 'Your chapter group was updated.');
+
+            return $this->redirect($this->generateUrl('group_index'));
+        }
+
+        return $this->render('comics/group.html.twig', [
+            'form' => $form->createView(),
+            'title' => 'Edit chapter group',
+        ]);
+    }
+
+    /**
+     * @Route("/groups/{id}/delete", name="group_delete", methods={"POST"}, requirements={"id"="\d+"})
+     */
+    public function deleteGroup($id, EntityManagerInterface $entityManager, Request $request)
+    {
+        $this->denyAccessUnlessGranted(
+            'ROLE_AUTHOR',
+            null,
+            'Managing chapter groups is only available for authors'
+        );
+        $group = $entityManager->getRepository(ChapterGroup::class)->find($id);
+        if (!$group) {
+            throw $this->createNotFoundException('Unknown chapter group');
+        }
+        if (!$this->isCsrfTokenValid('delete-group' . $group->getId(), $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException('Invalid CSRF token');
+        }
+
+        $entityManager->remove($group);
+        $entityManager->flush();
+        $this->addFlash('info', 'Your chapter group was deleted.');
+
+        return $this->redirect($this->generateUrl('group_index'));
     }
 
     /**
@@ -110,6 +182,7 @@ class ComicsController extends AbstractController
             $chapter->setIsDeleted(false);
             $chapter->setIsHorizontal($data['isHorizontal']);
             $chapter->setIsPublic($data['isPublic']);
+            $chapter->setChapterGroup($data['chapterGroup']);
 
             $entityManager->persist($chapter);
             $entityManager->flush();

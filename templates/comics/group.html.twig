@@ -2,11 +2,11 @@
 
 {% block content %}
     <div class="text-content">
-        <h1>Create a chapter group</h1>
+        <h1>{{ title }}</h1>
         {{ form_start(form) }}
         {{ form_widget(form, { attr: { class: 'edit-form' } }) }}
         {{ form_end(form) }}
     </div>
 {% endblock %}
 
-{% block title %}Create a chapter group - {{ parent() }}{% endblock %}
+{% block title %}{{ title }} - {{ parent() }}{% endblock %}
