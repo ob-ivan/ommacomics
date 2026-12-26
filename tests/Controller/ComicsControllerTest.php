@@ -97,7 +97,7 @@ class ComicsControllerTest extends WebTestCase
         $entityManager->flush();
 
         $crawler = $client->request('GET', '/groups');
-        $client->submit($crawler->filter('form')->form());
+        $client->submit($crawler->filter('form[action="/groups/' . $group->getId() . '/delete"]')->form());
 
         $this->assertTrue($client->getResponse()->isRedirect('/groups'));
         $entityManager->clear();
@@ -129,11 +129,11 @@ class ComicsControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/');
         $pageText = $crawler->filter('body')->text();
 
-        $this->assertContains('Introduction', $pageText);
-        $this->assertContains('Grouped chapter 11', $pageText);
-        $this->assertContains('Grouped chapter 02', $pageText);
-        $this->assertNotContains('Grouped chapter 01', $pageText);
-        $this->assertContains('Ungrouped chapter', $pageText);
+        $this->assertStringContainsString('Introduction', $pageText);
+        $this->assertStringContainsString('Grouped chapter 11', $pageText);
+        $this->assertStringContainsString('Grouped chapter 02', $pageText);
+        $this->assertStringNotContainsString('Grouped chapter 01', $pageText);
+        $this->assertStringContainsString('Ungrouped chapter', $pageText);
         $headings = $crawler->filter('h3')->each(function ($node) {
             return $node->text();
         });
@@ -210,14 +210,15 @@ class ComicsControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/');
         $pageText = $crawler->filter('body')->text();
 
-        $this->assertContains('Public group', $pageText);
-        $this->assertContains('Public chapter', $pageText);
-        $this->assertNotContains('Private chapter', $pageText);
+        $this->assertStringContainsString('Public group', $pageText);
+        $this->assertStringContainsString('Public chapter', $pageText);
+        $this->assertStringNotContainsString('Private chapter', $pageText);
     }
 
     private function createSchema(): EntityManagerInterface
     {
         $entityManager = static::getContainer()->get('doctrine')->getManager();
+        $entityManager->getConnection()->executeStatement('PRAGMA foreign_keys = ON');
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
         (new SchemaTool($entityManager))->createSchema($metadata);
 
