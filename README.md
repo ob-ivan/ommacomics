@@ -13,8 +13,8 @@ A web-comics hosting engine.
 ## Requirements
 - PHP 8.0
 - nginx
-- node 16.3
-- npm 8.6
+- node 24.22.1
+- npm 12
 
 ## Installation
 - Clone this repository to a directory.
