@@ -144,6 +144,40 @@ class ComicsControllerTest extends WebTestCase
         $this->assertSame(['Introduction', 'Other chapters'], $headings);
     }
 
+    public function testUngroupedChaptersRetainTheFifteenChapterLimit()
+    {
+        static::createClient();
+        $entityManager = $this->createSchema();
+        $group = (new ChapterGroup())->setName('Group');
+        $entityManager->persist($group);
+        foreach ([true, false] as $isPublic) {
+            $prefix = $isPublic ? 'Public ' : 'Private ';
+            for ($i = 1; $i <= 16; $i++) {
+                $name = $prefix . sprintf('%02d', $i);
+                $entityManager->persist($this->createChapter($name, $name)->setIsPublic($isPublic));
+            }
+            $entityManager->persist(
+                $this->createChapter($prefix . 'deleted', 'Deleted')->setIsPublic($isPublic)->setIsDeleted(true)
+            );
+            $entityManager->persist(
+                $this->createChapter($prefix . 'grouped', 'Grouped')->setIsPublic($isPublic)->setChapterGroup($group)
+            );
+        }
+        $entityManager->flush();
+
+        $repository = static::getContainer()->get(ChapterRepository::class);
+        foreach ([true, false] as $isPublic) {
+            $names = array_map(function (Chapter $chapter) {
+                return $chapter->getDisplayName();
+            }, $repository->findUngroupedByIsPublic($isPublic));
+            $expected = [];
+            for ($i = 16; $i >= 2; $i--) {
+                $expected[] = ($isPublic ? 'Public ' : 'Private ') . sprintf('%02d', $i);
+            }
+            $this->assertSame($expected, $names);
+        }
+    }
+
     public function testGroupedChaptersAreFetchedInOneQueryPerVisibility()
     {
         static::createClient();
