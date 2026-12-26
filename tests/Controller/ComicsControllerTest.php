@@ -72,7 +72,10 @@ class ComicsControllerTest extends WebTestCase
         $form = $crawler->selectButton('Save')->form();
         $form['chapter_group[name]'] = 'Prologue';
         $client->submit($form);
-        $this->assertSame('Prologue', $group->getName());
+        $this->assertSame(
+            'Prologue',
+            $entityManager->getRepository(ChapterGroup::class)->find($group->getId())->getName()
+        );
 
         $crawler = $client->request('GET', '/upload');
         $this->assertSame(200, $client->getResponse()->getStatusCode());
