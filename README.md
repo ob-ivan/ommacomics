@@ -27,6 +27,9 @@ A web-comics hosting engine.
 
 ## Deployment
 
+Composer must be executable on `PATH`. The script searches `/home/<user>/bin` first
+and uses standard system directories if `PATH` is unset or empty.
+
 - `git pull`
 - `composer install`
 - `npm ci`
