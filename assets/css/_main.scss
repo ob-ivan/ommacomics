@@ -4,3 +4,30 @@
     gap: 1rem;
     justify-content: flex-start;
 }
+
+.chapter-groups {
+    max-width: 600px;
+    padding: 0;
+
+    & li {
+        align-items: center;
+        display: flex;
+        flex-direction: row;
+        gap: 1rem;
+        padding: 0.5rem;
+
+        &:hover {
+            background-color: #eee;
+        }
+    }
+
+    & .chapter-groups__name {
+        flex-grow: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    & form {
+        margin: 0;
+    }
+}

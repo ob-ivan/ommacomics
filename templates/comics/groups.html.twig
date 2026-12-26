@@ -7,10 +7,10 @@
             <a href="{{ path('group_create') }}">Create a chapter group</a>
         </div>
         {% if groups is not empty %}
-            <ul>
+            <ul class="chapter-groups">
                 {% for group in groups %}
                     <li>
-                        {{ group.name }}
+                        <span class="chapter-groups__name">{{ group.name }}</span>
                         <a href="{{ path('group_edit', { id: group.id }) }}">Rename</a>
                         <form method="post" action="{{ path('group_delete', { id: group.id }) }}">
                             <input type="hidden" name="_token" value="{{ csrf_token('delete-group' ~ group.id) }}">
