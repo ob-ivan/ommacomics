@@ -178,7 +178,7 @@ class ComicsControllerTest extends WebTestCase
         }
     }
 
-    public function testGroupedChaptersAreFetchedInOneQueryPerVisibility()
+    public function testGroupedChaptersAreFetchedInBoundedBatchesPerVisibility()
     {
         static::createClient();
         $entityManager = $this->createSchema();
@@ -213,8 +213,14 @@ class ComicsControllerTest extends WebTestCase
         $entityManager->getConnection()->getConfiguration()->setSQLLogger($logger);
         foreach ([true, false] as $isPublic) {
             $logger->queries = [];
-            $groups = $repository->findGroupedByIsPublic($isPublic);
-            $this->assertCount(1, $logger->queries);
+            $groups = $repository->findGroupedByIsPublic($isPublic, [$first, $second, $empty]);
+            $this->assertCount(2, $logger->queries);
+            $query = reset($logger->queries);
+            $plan = $entityManager->getConnection()->executeQuery(
+                'EXPLAIN QUERY PLAN ' . $query['sql'],
+                $query['params']
+            )->fetchAllAssociative();
+            $this->assertStringContainsString('IDX_CHAPTER_GROUP_VISIBILITY', json_encode($plan));
             $this->assertCount(2, $groups);
             $names = array_map(function (Chapter $chapter) {
                 return $chapter->getDisplayName();
@@ -231,6 +237,85 @@ class ComicsControllerTest extends WebTestCase
             );
         }
         $entityManager->getConnection()->getConfiguration()->setSQLLogger(null);
+    }
+
+    public function testGroupedChapterQueriesAreChunked()
+    {
+        static::createClient();
+        $entityManager = $this->createSchema();
+        $groups = [];
+        for ($i = 0; $i < 81; $i++) {
+            $group = (new ChapterGroup())->setName('Group ' . $i);
+            $groups[] = $group;
+            $entityManager->persist($group);
+            for ($j = 0; $j < 10; $j++) {
+                $entityManager->persist(
+                    $this->createChapter('chapter-' . $i . '-' . $j, 'Chapter ' . $j)
+                        ->setChapterGroup($group)->setIsPublic(true)
+                );
+            }
+        }
+        $entityManager->flush();
+
+        $repository = static::getContainer()->get(ChapterRepository::class);
+        $logger = new DebugStack();
+        $entityManager->getConnection()->getConfiguration()->setSQLLogger($logger);
+        $result = $repository->findGroupedByIsPublic(true, $groups);
+        $this->assertCount(4, $logger->queries);
+        $this->assertCount(81, $result);
+        foreach ($groups as $group) {
+            $this->assertCount(10, $result[$group->getId()]);
+        }
+        $logger->queries = [];
+        $this->assertSame([], $repository->findGroupedByIsPublic(true, []));
+        $this->assertCount(0, $logger->queries);
+        $entityManager->getConnection()->getConfiguration()->setSQLLogger(null);
+    }
+
+    public function testGroupedChapterHydrationRechecksVisibility()
+    {
+        static::createClient();
+        $entityManager = $this->createSchema();
+        $group = (new ChapterGroup())->setName('Group');
+        $chapter = $this->createChapter('chapter', 'Chapter')->setChapterGroup($group)->setIsPublic(true);
+        $entityManager->persist($group);
+        $entityManager->persist($chapter);
+        $entityManager->flush();
+
+        $connection = $entityManager->getConnection();
+        $repository = static::getContainer()->get(ChapterRepository::class);
+        $logger = new class($connection, $chapter->getId()) extends DebugStack {
+            private $connection;
+            private $chapterId;
+            private $selected = false;
+            public $changed = false;
+
+            public function __construct($connection, $chapterId)
+            {
+                $this->connection = $connection;
+                $this->chapterId = $chapterId;
+            }
+
+            public function startQuery($sql, ?array $params = null, ?array $types = null)
+            {
+                if (!$this->selected && strpos($sql, 'SELECT id FROM (SELECT id FROM chapter') === 0) {
+                    $this->selected = true;
+                } elseif ($this->selected && !$this->changed && stripos($sql, 'SELECT ') === 0) {
+                    $this->changed = true;
+                    $this->connection->getConfiguration()->setSQLLogger(null);
+                    $this->connection->executeStatement(
+                        'UPDATE chapter SET is_public = 0 WHERE id = ?',
+                        [$this->chapterId]
+                    );
+                    $this->connection->getConfiguration()->setSQLLogger($this);
+                }
+                parent::startQuery($sql, $params, $types);
+            }
+        };
+        $connection->getConfiguration()->setSQLLogger($logger);
+        $this->assertSame([], $repository->findGroupedByIsPublic(true, [$group]));
+        $this->assertTrue($logger->changed);
+        $connection->getConfiguration()->setSQLLogger(null);
     }
 
     public function testGroupOrderCanBeChangedAndPersistsOnTheHomepage()

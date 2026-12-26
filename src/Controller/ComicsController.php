@@ -430,7 +430,7 @@ class ComicsController extends AbstractController
         if (!$groups) {
             return $groupedChapters;
         }
-        $chaptersByGroup = $chapterRepository->findGroupedByIsPublic($isPublic);
+        $chaptersByGroup = $chapterRepository->findGroupedByIsPublic($isPublic, $groups);
         foreach ($groups as $group) {
             $chapters = $chaptersByGroup[$group->getId()] ?? [];
             if ($chapters) {

@@ -7,6 +7,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * @ORM\Entity
+ * @ORM\Table(indexes={@ORM\Index(name="IDX_CHAPTER_GROUP_VISIBILITY", columns={"group_id", "is_public", "is_deleted", "id"})})
  */
 class Chapter
 {
