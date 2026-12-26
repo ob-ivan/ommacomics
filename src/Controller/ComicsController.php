@@ -112,32 +112,42 @@ class ComicsController extends AbstractController
     public function moveGroup($id, $direction, EntityManagerInterface $entityManager, Request $request)
     {
         $this->denyAccessUnlessGranted('ROLE_AUTHOR');
-        $groups = $entityManager->getRepository(ChapterGroup::class)->findBy(
-            [],
-            ['position' => 'ASC', 'id' => 'ASC']
-        );
-        $index = null;
-        foreach ($groups as $i => $group) {
-            if ($group->getId() === (int) $id) {
-                $index = $i;
-                break;
-            }
-        }
-        if ($index === null) {
-            throw $this->createNotFoundException('Unknown chapter group');
-        }
-        if (!$this->isCsrfTokenValid('move-group' . $id, $request->request->get('_token'))) {
-            throw $this->createAccessDeniedException('Invalid CSRF token');
-        }
-        $otherIndex = $index + ($direction === 'up' ? -1 : 1);
-        if (isset($groups[$otherIndex])) {
-            $group = $groups[$index];
-            $groups[$index] = $groups[$otherIndex];
-            $groups[$otherIndex] = $group;
+        $connection = $entityManager->getConnection();
+        $connection->beginTransaction();
+        try {
+            // Acquire the same write lock for every move before reading the order.
+            $connection->executeStatement('UPDATE chapter_group SET position = position');
+            $groups = $entityManager->getRepository(ChapterGroup::class)->findBy(
+                [],
+                ['position' => 'ASC', 'id' => 'ASC']
+            );
+            $index = null;
             foreach ($groups as $i => $group) {
-                $group->setPosition($i + 1);
+                if ($group->getId() === (int) $id) {
+                    $index = $i;
+                    break;
+                }
             }
-            $entityManager->flush();
+            if ($index === null) {
+                throw $this->createNotFoundException('Unknown chapter group');
+            }
+            if (!$this->isCsrfTokenValid('move-group' . $id, $request->request->get('_token'))) {
+                throw $this->createAccessDeniedException('Invalid CSRF token');
+            }
+            $otherIndex = $index + ($direction === 'up' ? -1 : 1);
+            if (isset($groups[$otherIndex])) {
+                $group = $groups[$index];
+                $groups[$index] = $groups[$otherIndex];
+                $groups[$otherIndex] = $group;
+                foreach ($groups as $i => $group) {
+                    $group->setPosition($i + 1);
+                }
+                $entityManager->flush();
+            }
+            $connection->commit();
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+            throw $e;
         }
 
         return $this->redirect($this->generateUrl('group_index'));

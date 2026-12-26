@@ -252,8 +252,39 @@ class ComicsControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/groups');
         $this->assertSame(1, $crawler->filter('form[action$="/move/up"] button[disabled]')->count());
         $this->assertSame(1, $crawler->filter('form[action$="/move/down"] button[disabled]')->count());
+        $connection = $entityManager->getConnection();
+        $logger = new class($connection) extends DebugStack {
+            private $connection;
+            public $transactionLevels = [];
+
+            public function __construct($connection)
+            {
+                $this->connection = $connection;
+            }
+
+            public function startQuery($sql, ?array $params = null, ?array $types = null)
+            {
+                parent::startQuery($sql, $params, $types);
+                $this->transactionLevels[$this->currentQuery] = $this->connection->getTransactionNestingLevel();
+            }
+        };
+        $connection->getConfiguration()->setSQLLogger($logger);
         $client->submit($crawler->filter('form[action="/groups/' . $secondId . '/move/up"]')->form());
         $this->assertTrue($client->getResponse()->isRedirect('/groups'));
+        $orderingQueries = [];
+        foreach ($logger->queries as $number => $query) {
+            if (preg_match('/^(UPDATE chapter_group SET position|SELECT .* FROM chapter_group )/i', $query['sql'])) {
+                $orderingQueries[] = [$query['sql'], $logger->transactionLevels[$number]];
+            }
+        }
+        $this->assertGreaterThanOrEqual(3, count($orderingQueries));
+        $this->assertSame('UPDATE chapter_group SET position = position', $orderingQueries[0][0]);
+        $this->assertStringStartsWith('SELECT ', $orderingQueries[1][0]);
+        foreach ($orderingQueries as $query) {
+            $this->assertGreaterThan(0, $query[1]);
+        }
+        $this->assertSame(0, $connection->getTransactionNestingLevel());
+        $connection->getConfiguration()->setSQLLogger(null);
         $entityManager->clear();
 
         $crawler = $client->request('GET', '/');
@@ -283,6 +314,7 @@ class ComicsControllerTest extends WebTestCase
         $client->loginUser($this->getAuthor());
         $client->request('POST', '/groups/' . $group->getId() . '/move/down', ['_token' => 'invalid']);
         $this->assertSame(403, $client->getResponse()->getStatusCode());
+        $this->assertSame(0, $entityManager->getConnection()->getTransactionNestingLevel());
     }
 
     public function testMainDoesNotExposePrivateGroupedChapters()
