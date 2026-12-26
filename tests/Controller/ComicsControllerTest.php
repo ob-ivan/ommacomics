@@ -134,6 +134,62 @@ class ComicsControllerTest extends WebTestCase
         $this->assertContains('Grouped chapter 02', $pageText);
         $this->assertNotContains('Grouped chapter 01', $pageText);
         $this->assertContains('Ungrouped chapter', $pageText);
+        $headings = $crawler->filter('h3')->each(function ($node) {
+            return $node->text();
+        });
+        $this->assertSame(['Introduction', 'Other chapters'], $headings);
+    }
+
+    public function testGroupOrderCanBeChangedAndPersistsOnTheHomepage()
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        $entityManager = $this->createSchema();
+        $client->loginUser(new User('neko', 'password', ['ROLE_AUTHOR']));
+        $first = (new ChapterGroup())->setName('First')->setPosition(1);
+        $second = (new ChapterGroup())->setName('Second')->setPosition(2);
+        foreach ([$first, $second] as $group) {
+            $entityManager->persist($group);
+            $chapter = $this->createChapter(strtolower($group->getName()), $group->getName() . ' chapter');
+            $chapter->setChapterGroup($group);
+            $entityManager->persist($chapter);
+        }
+        $entityManager->flush();
+        $secondId = $second->getId();
+        $crawler = $client->request('GET', '/groups');
+        $this->assertSame(1, $crawler->filter('form[action$="/move/up"] button[disabled]')->count());
+        $this->assertSame(1, $crawler->filter('form[action$="/move/down"] button[disabled]')->count());
+        $client->submit($crawler->filter('form[action="/groups/' . $secondId . '/move/up"]')->form());
+        $this->assertTrue($client->getResponse()->isRedirect('/groups'));
+        $entityManager->clear();
+
+        $crawler = $client->request('GET', '/');
+        $this->assertSame(['Second', 'First'], $crawler->filter('h3')->each(function ($node) {
+            return $node->text();
+        }));
+
+        $crawler = $client->request('GET', '/groups');
+        $client->submit($crawler->filter('form[action="/groups/' . $secondId . '/move/down"]')->form());
+        $crawler = $client->request('GET', '/groups');
+        $this->assertSame(['First', 'Second'], $crawler->filter('.chapter-groups__name')->each(function ($node) {
+            return $node->text();
+        }));
+    }
+
+    public function testGroupReorderingRequiresAuthenticationAndCsrfToken()
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        $entityManager = $this->createSchema();
+        $group = (new ChapterGroup())->setName('First')->setPosition(1);
+        $entityManager->persist($group);
+        $entityManager->flush();
+
+        $client->request('POST', '/groups/' . $group->getId() . '/move/down');
+        $this->assertNotSame(200, $client->getResponse()->getStatusCode());
+        $client->loginUser(new User('neko', 'password', ['ROLE_AUTHOR']));
+        $client->request('POST', '/groups/' . $group->getId() . '/move/down', ['_token' => 'invalid']);
+        $this->assertSame(403, $client->getResponse()->getStatusCode());
     }
 
     public function testMainDoesNotExposePrivateGroupedChapters()

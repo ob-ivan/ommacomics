@@ -31,7 +31,7 @@ class ComicsController extends AbstractController
      */
     public function main(ChapterRepository $chapterRepository, EntityManagerInterface $entityManager)
     {
-        $groups = $entityManager->getRepository(ChapterGroup::class)->findBy([], ['id' => 'ASC']);
+        $groups = $entityManager->getRepository(ChapterGroup::class)->findBy([], ['position' => 'ASC', 'id' => 'ASC']);
         $publicChapterGroups = $this->getGroupedChapters($groups, $chapterRepository, true);
         $publicChapters = $chapterRepository->findUngroupedByIsPublic(true);
         $privateChapters = [];
@@ -68,6 +68,11 @@ class ComicsController extends AbstractController
         $form = $this->createForm(ChapterGroupType::class, $group);
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
+            $lastPosition = $entityManager->getRepository(ChapterGroup::class)->createQueryBuilder('g')
+                ->select('MAX(g.position)')
+                ->getQuery()
+                ->getSingleScalarResult();
+            $group->setPosition((int) $lastPosition + 1);
             $entityManager->persist($group);
             $entityManager->flush();
             $this->addFlash('info', 'Your chapter group was created.');
@@ -93,8 +98,49 @@ class ComicsController extends AbstractController
         );
 
         return $this->render('comics/groups.html.twig', [
-            'groups' => $entityManager->getRepository(ChapterGroup::class)->findBy([], ['id' => 'ASC']),
+            'groups' => $entityManager->getRepository(ChapterGroup::class)->findBy(
+                [],
+                ['position' => 'ASC', 'id' => 'ASC']
+            ),
         ]);
+    }
+
+    /**
+     * @Route("/groups/{id}/move/{direction}", name="group_move", methods={"POST"},
+     *     requirements={"id"="\d+", "direction"="up|down"})
+     */
+    public function moveGroup($id, $direction, EntityManagerInterface $entityManager, Request $request)
+    {
+        $this->denyAccessUnlessGranted('ROLE_AUTHOR');
+        $groups = $entityManager->getRepository(ChapterGroup::class)->findBy(
+            [],
+            ['position' => 'ASC', 'id' => 'ASC']
+        );
+        $index = null;
+        foreach ($groups as $i => $group) {
+            if ($group->getId() === (int) $id) {
+                $index = $i;
+                break;
+            }
+        }
+        if ($index === null) {
+            throw $this->createNotFoundException('Unknown chapter group');
+        }
+        if (!$this->isCsrfTokenValid('move-group' . $id, $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException('Invalid CSRF token');
+        }
+        $otherIndex = $index + ($direction === 'up' ? -1 : 1);
+        if (isset($groups[$otherIndex])) {
+            $group = $groups[$index];
+            $groups[$index] = $groups[$otherIndex];
+            $groups[$otherIndex] = $group;
+            foreach ($groups as $i => $group) {
+                $group->setPosition($i + 1);
+            }
+            $entityManager->flush();
+        }
+
+        return $this->redirect($this->generateUrl('group_index'));
     }
 
     /**

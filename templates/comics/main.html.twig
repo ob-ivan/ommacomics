@@ -26,6 +26,7 @@
                 {{ include('comics/_chapter_list.html.twig', { chapters: chapterGroup.chapters }) }}
             {% endfor %}
             {% if publicChapters is not empty %}
+                {% if publicChapterGroups is not empty %}<h3>Other chapters</h3>{% endif %}
                 {{ include('comics/_chapter_list.html.twig', { chapters: publicChapters }) }}
             {% elseif publicChapterGroups is empty %}
                 <p>No published chapters yet!</p>
@@ -43,6 +44,7 @@
                     {{ include('comics/_chapter_list.html.twig', { chapters: chapterGroup.chapters, links: ['edit'] }) }}
                 {% endfor %}
                 {% if privateChapters is not empty %}
+                    {% if privateChapterGroups is not empty %}<h3>Other chapters</h3>{% endif %}
                     {{ include('comics/_chapter_list.html.twig', { chapters: privateChapters, links: ['edit'] }) }}
                 {% elseif privateChapterGroups is empty %}
                     <p>No uploaded chapters yet!</p>

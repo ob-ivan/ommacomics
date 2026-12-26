@@ -34,7 +34,7 @@ class EditType extends AbstractType
                 'required' => false,
                 'row_attr' => ['class' => 'form__row'],
                 'query_builder' => function ($repository) {
-                    return $repository->createQueryBuilder('g')->orderBy('g.id', 'ASC');
+                    return $repository->createQueryBuilder('g')->orderBy('g.position', 'ASC')->addOrderBy('g.id', 'ASC');
                 },
             ])
             ->add('isPublic', CheckboxType::class, [

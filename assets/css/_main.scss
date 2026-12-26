@@ -13,6 +13,7 @@
         align-items: center;
         display: flex;
         flex-direction: row;
+        flex-wrap: wrap;
         gap: 1rem;
         padding: 0.5rem;
 
@@ -22,7 +23,7 @@
     }
 
     & .chapter-groups__name {
-        flex-grow: 1;
+        flex: 1 1 8rem;
         min-width: 0;
         overflow-wrap: anywhere;
     }

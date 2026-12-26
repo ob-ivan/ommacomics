@@ -16,6 +16,14 @@
                             <input type="hidden" name="_token" value="{{ csrf_token('delete-group' ~ group.id) }}">
                             <button type="submit">Delete</button>
                         </form>
+                        <form method="post" action="{{ path('group_move', { id: group.id, direction: 'up' }) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('move-group' ~ group.id) }}">
+                            <button type="submit" {% if loop.first %}disabled{% endif %} aria-label="Move {{ group.name }} up">Move up</button>
+                        </form>
+                        <form method="post" action="{{ path('group_move', { id: group.id, direction: 'down' }) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('move-group' ~ group.id) }}">
+                            <button type="submit" {% if loop.last %}disabled{% endif %} aria-label="Move {{ group.name }} down">Move down</button>
+                        </form>
                     </li>
                 {% endfor %}
             </ul>
