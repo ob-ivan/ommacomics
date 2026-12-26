@@ -2,6 +2,8 @@
 namespace App\Controller;
 
 use App\Entity\Chapter;
+use App\Entity\ChapterGroup;
+use App\Form\ChapterGroupType;
 use App\Form\EditType;
 use App\Form\UploadType;
 use App\Repository\ChapterRepository;
@@ -27,23 +29,183 @@ class ComicsController extends AbstractController
     /**
      * @Route("/", name="main")
      */
-    public function main(ChapterRepository $chapterRepository)
+    public function main(ChapterRepository $chapterRepository, EntityManagerInterface $entityManager)
     {
-        $publicChapters = $chapterRepository->findByIsPublic(true);
+        $groups = $entityManager->getRepository(ChapterGroup::class)->findBy([], ['position' => 'ASC', 'id' => 'ASC']);
+        $publicChapterGroups = $this->getGroupedChapters($groups, $chapterRepository, true);
+        $publicChapters = $chapterRepository->findUngroupedByIsPublic(true);
         $privateChapters = [];
+        $privateChapterGroups = [];
         $recycleBinCount = null;
         if ($this->isGranted('ROLE_AUTHOR')) {
-            $privateChapters = $chapterRepository->findByIsPublic(false);
+            $privateChapterGroups = $this->getGroupedChapters($groups, $chapterRepository, false);
+            $privateChapters = $chapterRepository->findUngroupedByIsPublic(false);
             $recycleBinCount = $chapterRepository->getCountIsDeleted();
         }
         return $this->render(
             'comics/main.html.twig',
             [
                 'publicChapters' => $publicChapters,
+                'publicChapterGroups' => $publicChapterGroups,
                 'privateChapters' => $privateChapters,
+                'privateChapterGroups' => $privateChapterGroups,
                 'recycleBinCount' => $recycleBinCount,
             ]
         );
+    }
+
+    /**
+     * @Route("/groups/new", name="group_create")
+     */
+    public function createGroup(EntityManagerInterface $entityManager, Request $request)
+    {
+        $this->denyAccessUnlessGranted(
+            'ROLE_AUTHOR',
+            null,
+            'Creating a chapter group is only available for authors'
+        );
+        $group = new ChapterGroup();
+        $form = $this->createForm(ChapterGroupType::class, $group);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $lastPosition = $entityManager->getRepository(ChapterGroup::class)->createQueryBuilder('g')
+                ->select('MAX(g.position)')
+                ->getQuery()
+                ->getSingleScalarResult();
+            $group->setPosition((int) $lastPosition + 1);
+            $entityManager->persist($group);
+            $entityManager->flush();
+            $this->addFlash('info', 'Your chapter group was created.');
+
+            return $this->redirect($this->generateUrl('main'));
+        }
+
+        return $this->render('comics/group.html.twig', [
+            'form' => $form->createView(),
+            'title' => 'Create a chapter group',
+        ]);
+    }
+
+    /**
+     * @Route("/groups", name="group_index")
+     */
+    public function listGroups(EntityManagerInterface $entityManager)
+    {
+        $this->denyAccessUnlessGranted(
+            'ROLE_AUTHOR',
+            null,
+            'Managing chapter groups is only available for authors'
+        );
+
+        return $this->render('comics/groups.html.twig', [
+            'groups' => $entityManager->getRepository(ChapterGroup::class)->findBy(
+                [],
+                ['position' => 'ASC', 'id' => 'ASC']
+            ),
+        ]);
+    }
+
+    /**
+     * @Route("/groups/{id}/move/{direction}", name="group_move", methods={"POST"},
+     *     requirements={"id"="\d+", "direction"="up|down"})
+     */
+    public function moveGroup($id, $direction, EntityManagerInterface $entityManager, Request $request)
+    {
+        $this->denyAccessUnlessGranted('ROLE_AUTHOR');
+        $connection = $entityManager->getConnection();
+        $connection->beginTransaction();
+        try {
+            // Acquire the same write lock for every move before reading the order.
+            $connection->executeStatement('UPDATE chapter_group SET position = position');
+            $groups = $entityManager->getRepository(ChapterGroup::class)->findBy(
+                [],
+                ['position' => 'ASC', 'id' => 'ASC']
+            );
+            $index = null;
+            foreach ($groups as $i => $group) {
+                if ($group->getId() === (int) $id) {
+                    $index = $i;
+                    break;
+                }
+            }
+            if ($index === null) {
+                throw $this->createNotFoundException('Unknown chapter group');
+            }
+            if (!$this->isCsrfTokenValid('move-group' . $id, $request->request->get('_token'))) {
+                throw $this->createAccessDeniedException('Invalid CSRF token');
+            }
+            $otherIndex = $index + ($direction === 'up' ? -1 : 1);
+            if (isset($groups[$otherIndex])) {
+                $group = $groups[$index];
+                $groups[$index] = $groups[$otherIndex];
+                $groups[$otherIndex] = $group;
+                foreach ($groups as $i => $group) {
+                    $group->setPosition($i + 1);
+                }
+                $entityManager->flush();
+            }
+            $connection->commit();
+        } catch (\Throwable $e) {
+            $connection->rollBack();
+            throw $e;
+        }
+
+        return $this->redirect($this->generateUrl('group_index'));
+    }
+
+    /**
+     * @Route("/groups/{id}/edit", name="group_edit", requirements={"id"="\d+"})
+     */
+    public function editGroup($id, EntityManagerInterface $entityManager, Request $request)
+    {
+        $this->denyAccessUnlessGranted(
+            'ROLE_AUTHOR',
+            null,
+            'Managing chapter groups is only available for authors'
+        );
+        $group = $entityManager->getRepository(ChapterGroup::class)->find($id);
+        if (!$group) {
+            throw $this->createNotFoundException('Unknown chapter group');
+        }
+
+        $form = $this->createForm(ChapterGroupType::class, $group);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $entityManager->flush();
+            $this->addFlash('info', 'Your chapter group was updated.');
+
+            return $this->redirect($this->generateUrl('group_index'));
+        }
+
+        return $this->render('comics/group.html.twig', [
+            'form' => $form->createView(),
+            'title' => 'Edit chapter group',
+        ]);
+    }
+
+    /**
+     * @Route("/groups/{id}/delete", name="group_delete", methods={"POST"}, requirements={"id"="\d+"})
+     */
+    public function deleteGroup($id, EntityManagerInterface $entityManager, Request $request)
+    {
+        $this->denyAccessUnlessGranted(
+            'ROLE_AUTHOR',
+            null,
+            'Managing chapter groups is only available for authors'
+        );
+        $group = $entityManager->getRepository(ChapterGroup::class)->find($id);
+        if (!$group) {
+            throw $this->createNotFoundException('Unknown chapter group');
+        }
+        if (!$this->isCsrfTokenValid('delete-group' . $group->getId(), $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException('Invalid CSRF token');
+        }
+
+        $entityManager->remove($group);
+        $entityManager->flush();
+        $this->addFlash('info', 'Your chapter group was deleted.');
+
+        return $this->redirect($this->generateUrl('group_index'));
     }
 
     /**
@@ -76,6 +238,7 @@ class ComicsController extends AbstractController
             $chapter->setIsDeleted(false);
             $chapter->setIsHorizontal($data['isHorizontal']);
             $chapter->setIsPublic($data['isPublic']);
+            $chapter->setChapterGroup($data['chapterGroup']);
 
             $entityManager->persist($chapter);
             $entityManager->flush();
@@ -255,6 +418,30 @@ class ComicsController extends AbstractController
     private function generateUniqueFileName()
     {
         return date('Ymd-His-') . preg_replace('/\W/', '', base64_encode(random_bytes(6)));
+    }
+
+    /**
+     * @param ChapterGroup[] $groups
+     * @return array
+     */
+    private function getGroupedChapters(array $groups, ChapterRepository $chapterRepository, bool $isPublic): array
+    {
+        $groupedChapters = [];
+        if (!$groups) {
+            return $groupedChapters;
+        }
+        $chaptersByGroup = $chapterRepository->findGroupedByIsPublic($isPublic, $groups);
+        foreach ($groups as $group) {
+            $chapters = $chaptersByGroup[$group->getId()] ?? [];
+            if ($chapters) {
+                $groupedChapters[] = [
+                    'group' => $group,
+                    'chapters' => $chapters,
+                ];
+            }
+        }
+
+        return $groupedChapters;
     }
 
     /**

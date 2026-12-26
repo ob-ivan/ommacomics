@@ -7,6 +7,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 /**
  * @ORM\Entity
+ * @ORM\Table(indexes={@ORM\Index(name="IDX_CHAPTER_GROUP_VISIBILITY", columns={"group_id", "is_public", "is_deleted", "id"})})
  */
 class Chapter
 {
@@ -51,6 +52,12 @@ class Chapter
      * @ORM\Column(type="boolean")
      */
     private $isHorizontal;
+
+    /**
+     * @ORM\ManyToOne(targetEntity="App\Entity\ChapterGroup")
+     * @ORM\JoinColumn(name="group_id", referencedColumnName="id", nullable=true, onDelete="SET NULL")
+     */
+    private $chapterGroup;
 
     public function getId()
     {
@@ -125,6 +132,18 @@ class Chapter
     public function setIsHorizontal(bool $isHorizontal): self
     {
         $this->isHorizontal = $isHorizontal;
+
+        return $this;
+    }
+
+    public function getChapterGroup(): ?ChapterGroup
+    {
+        return $this->chapterGroup;
+    }
+
+    public function setChapterGroup(?ChapterGroup $chapterGroup): self
+    {
+        $this->chapterGroup = $chapterGroup;
 
         return $this;
     }

@@ -1,4 +1,4 @@
-name: PHP Composer
+name: PHP tests
 
 on:
   push:
@@ -16,6 +16,13 @@ jobs:
 
     steps:
     - uses: actions/checkout@v3
+
+    - name: Set up PHP
+      uses: shivammathur/setup-php@2.41.0
+      with:
+        php-version: '8.3'
+        extensions: pdo_sqlite, zip
+        coverage: none
 
     - name: Validate composer.json and composer.lock
       run: composer validate --no-check-publish
@@ -38,8 +45,7 @@ jobs:
     - name: Install dependencies
       run: composer install --prefer-dist --no-progress
 
-    # Add a test script to composer.json, for instance: "test": "vendor/bin/phpunit"
-    # Docs: https://getcomposer.org/doc/articles/scripts.md
-
-    # - name: Run test suite
-    #   run: composer run-script test
+    - name: Run PHPUnit tests
+      run: ./bin/phpunit
+      env:
+        SYMFONY_DEPRECATIONS_HELPER: disabled

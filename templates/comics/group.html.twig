@@ -1,0 +1,12 @@
+{% extends 'base.html.twig' %}
+
+{% block content %}
+    <div class="text-content">
+        <h1>{{ title }}</h1>
+        {{ form_start(form) }}
+        {{ form_widget(form, { attr: { class: 'edit-form' } }) }}
+        {{ form_end(form) }}
+    </div>
+{% endblock %}
+
+{% block title %}{{ title }} - {{ parent() }}{% endblock %}

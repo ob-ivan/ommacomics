@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+
+{% block content %}
+    <div class="text-content">
+        <h1>Manage chapter groups</h1>
+        <div class="author-action-list">
+            <a href="{{ path('group_create') }}">Create a chapter group</a>
+        </div>
+        {% if groups is not empty %}
+            <ul class="chapter-groups">
+                {% for group in groups %}
+                    <li>
+                        <span class="chapter-groups__name">{{ group.name }}</span>
+                        <a href="{{ path('group_edit', { id: group.id }) }}">Rename</a>
+                        <form method="post" action="{{ path('group_move', { id: group.id, direction: 'up' }) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('move-group' ~ group.id) }}">
+                            <button type="submit" {% if loop.first %}disabled{% endif %} aria-label="Move {{ group.name }} up">Move up</button>
+                        </form>
+                        <form method="post" action="{{ path('group_move', { id: group.id, direction: 'down' }) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('move-group' ~ group.id) }}">
+                            <button type="submit" {% if loop.last %}disabled{% endif %} aria-label="Move {{ group.name }} down">Move down</button>
+                        </form>
+                        <form class="chapter-groups__delete" method="post" action="{{ path('group_delete', { id: group.id }) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('delete-group' ~ group.id) }}">
+                            <button class="edit-delete__button" type="submit">Delete</button>
+                        </form>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>No chapter groups yet.</p>
+        {% endif %}
+    </div>
+{% endblock %}
+
+{% block title %}Manage chapter groups - {{ parent() }}{% endblock %}
