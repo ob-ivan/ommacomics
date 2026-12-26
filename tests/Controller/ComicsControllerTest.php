@@ -111,7 +111,7 @@ class ComicsControllerTest extends WebTestCase
         );
     }
 
-    public function testMainShowsTenNewestChaptersPerGroupAndUngroupedChapters()
+    public function testMainShowsFifteenNewestChaptersPerGroupAndUngroupedChapters()
     {
         $client = static::createClient();
         $client->disableReboot();
@@ -119,7 +119,7 @@ class ComicsControllerTest extends WebTestCase
         $client->loginUser($this->getAuthor());
         $group = (new ChapterGroup())->setName('Introduction');
         $entityManager->persist($group);
-        for ($i = 1; $i <= 11; $i++) {
+        for ($i = 1; $i <= 16; $i++) {
             $chapter = $this->createChapter(
                 'grouped-' . $i,
                 sprintf('Grouped chapter %02d', $i)
@@ -134,7 +134,7 @@ class ComicsControllerTest extends WebTestCase
         $pageText = $crawler->filter('body')->text();
 
         $this->assertStringContainsString('Introduction', $pageText);
-        $this->assertStringContainsString('Grouped chapter 11', $pageText);
+        $this->assertStringContainsString('Grouped chapter 16', $pageText);
         $this->assertStringContainsString('Grouped chapter 02', $pageText);
         $this->assertStringNotContainsString('Grouped chapter 01', $pageText);
         $this->assertStringContainsString('Ungrouped chapter', $pageText);
@@ -188,7 +188,7 @@ class ComicsControllerTest extends WebTestCase
         foreach ([$first, $second, $empty] as $group) {
             $entityManager->persist($group);
         }
-        for ($i = 1; $i <= 12; $i++) {
+        for ($i = 1; $i <= 17; $i++) {
             foreach ([true, false] as $isPublic) {
                 $name = ($isPublic ? 'Public ' : 'Private ') . sprintf('%02d', $i);
                 $chapter = $this->createChapter($name, $name)->setChapterGroup($first)->setIsPublic($isPublic);
@@ -226,7 +226,7 @@ class ComicsControllerTest extends WebTestCase
                 return $chapter->getDisplayName();
             }, $groups[$first->getId()]);
             $expected = [];
-            for ($i = 12; $i >= 3; $i--) {
+            for ($i = 17; $i >= 3; $i--) {
                 $expected[] = ($isPublic ? 'Public ' : 'Private ') . sprintf('%02d', $i);
             }
             $this->assertSame($expected, $names);

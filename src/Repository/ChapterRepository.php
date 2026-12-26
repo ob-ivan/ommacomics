@@ -67,7 +67,7 @@ class ChapterRepository
     }
 
     /**
-     * Return the ten newest non-deleted chapters per group with the requested visibility.
+     * Return the fifteen newest non-deleted chapters per group with the requested visibility.
      *
      * @param ChapterGroup[] $groups
      * @return Chapter[][] Chapters indexed by group ID
@@ -80,7 +80,7 @@ class ChapterRepository
             $parameters = [];
             foreach ($batch as $i => $group) {
                 $queries[] = 'SELECT id FROM (SELECT id FROM chapter ' .
-                    'WHERE group_id = ? AND is_public = ? AND is_deleted = 0 ORDER BY id DESC LIMIT 10) AS group_' . $i;
+                    'WHERE group_id = ? AND is_public = ? AND is_deleted = 0 ORDER BY id DESC LIMIT 15) AS group_' . $i;
                 $parameters[] = $group->getId();
                 $parameters[] = (int) $isPublic;
             }
