@@ -10,20 +10,15 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 REQUEST_PATH="$DIR/var/deploy.request"
 LOCK_PATH="$DIR/var/deploy.lock"
 
-if [ ! -f "$REQUEST_PATH" ]; then
-    # If no request has been made, take no action. This is not an error.
-    exit 0
-fi
-
-if [ -f "$LOCK_PATH" ]; then
-    echo "Deployment is locked. Remove file ${LOCK_PATH} to release the lock."
-    exit 1
-fi
-
-echo "Deployment started at [$(date)]"
+[ -f "$REQUEST_PATH" ] || exit 0
 
 (
-    flock -x -n 9
+    flock -x -n 9 || exit 0
+    [ -f "$REQUEST_PATH" ] || exit 0
+    rm -f "$REQUEST_PATH"
+    cd "$DIR"
+
+    echo "Deployment started at [$(date)]"
 
     # Commands to run
     echo "Deployment runs git-pull at [$(date)]"
@@ -37,9 +32,5 @@ echo "Deployment started at [$(date)]"
     echo "Deployment runs 'npm run build' at [$(date)]"
     npm run build
 
+    echo "Deployment finished at [$(date)]"
 ) 9>"$LOCK_PATH"
-rm -f "$LOCK_PATH"
-rm -f "$REQUEST_PATH"
-
-echo "'Deployment finished at ['$(date)'].'"
-exit 0
