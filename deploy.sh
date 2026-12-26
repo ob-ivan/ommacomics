@@ -30,6 +30,8 @@ echo "Deployment started at [$(date)]"
     git pull
     echo "Deployment runs 'composer install' at [$(date)]"
     $COMPOSER install
+    echo "Deployment runs Doctrine migrations at [$(date)]"
+    "$PHP" "$DIR/bin/console" doctrine:migrations:migrate --no-interaction --env=prod
     echo "Deployment runs 'npm ci' at [$(date)]"
     npm ci
     echo "Deployment runs 'npm run build' at [$(date)]"
