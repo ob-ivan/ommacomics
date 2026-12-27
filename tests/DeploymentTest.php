@@ -68,18 +68,21 @@ class DeploymentTest extends TestCase
             'merged' => true, 'base' => ['ref' => 'master'],
         ]]);
         $cases = [
-            ['push', $push, 'application/json', true, 200, true],
+            ['push', $push, 'application/json', true, 200, true, "Deployment requested.\n"],
             ['push', 'payload=' . urlencode($push), 'application/x-www-form-urlencoded', true, 200, true],
             ['pull_request', $merged, 'application/json', true, 200, true],
-            ['push', json_encode(['ref' => 'refs/heads/other']), 'application/json', true, 200, false],
+            ['push', json_encode(['ref' => 'refs/heads/other']), 'application/json', true, 200, false, "Ignored: push must update refs/heads/master without deleting it.\n"],
             ['push', json_encode(['ref' => 'refs/heads/master', 'deleted' => true]), 'application/json', true, 200, false],
-            ['pull_request', json_encode(['action' => 'closed', 'pull_request' => ['merged' => false, 'base' => ['ref' => 'master']]]), 'application/json', true, 200, false],
+            ['pull_request', json_encode(['action' => 'closed', 'pull_request' => ['merged' => false, 'base' => ['ref' => 'master']]]), 'application/json', true, 200, false, "Ignored: pull request must be closed and merged into master.\n"],
             ['pull_request', json_encode(['action' => 'closed', 'pull_request' => ['merged' => true, 'base' => ['ref' => 'other']]]), 'application/json', true, 200, false],
             ['pull_request', json_encode(['action' => 'opened', 'pull_request' => ['merged' => true, 'base' => ['ref' => 'master']]]), 'application/json', true, 200, false],
+            ['', json_encode(['event' => 'push', 'ref' => 'refs/heads/master']), 'application/json', true, 200, false, "Ignored: unsupported or missing X-GitHub-Event header.\n"],
+            ['ping', $push, 'application/json', true, 200, false, "Ignored: unsupported or missing X-GitHub-Event header.\n"],
             ['push', '{', 'application/json', true, 400, false],
             ['push', $push, 'application/json', false, 401, false],
         ];
-        foreach ($cases as [$event, $body, $type, $validSignature, $status, $requested]) {
+        foreach ($cases as $case) {
+            [$event, $body, $type, $validSignature, $status, $requested] = $case;
             $signature = hash_hmac('sha256', $body, $validSignature ? 'test-secret' : 'wrong-secret');
             $context = stream_context_create(['http' => [
                 'method' => 'POST',
@@ -87,8 +90,11 @@ class DeploymentTest extends TestCase
                 'content' => $body,
                 'ignore_errors' => true,
             ]]);
-            file_get_contents('http://127.0.0.1:' . $this->port . '/githook.php', false, $context);
+            $response = file_get_contents('http://127.0.0.1:' . $this->port . '/githook.php', false, $context);
             $this->assertStringContainsString(' ' . $status . ' ', $http_response_header[0]);
+            if (isset($case[6])) {
+                $this->assertSame($case[6], $response);
+            }
             $request = $this->directory . '/var/deploy.request';
             $this->assertSame($requested, is_file($request), $body);
             if (is_file($request)) {
