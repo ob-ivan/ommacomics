@@ -63,6 +63,15 @@ reported once rather than retried every minute; after fixing the failure,
 retry with `touch <checkout>/var/deploy.request`. The persistent
 `var/deploy.lock` file is managed by `flock` and does not need to be removed.
 
+The webhook reads the event from the `X-GitHub-Event` header, not the payload.
+A successful response says whether deployment was requested or why the event
+was ignored. A push must update `refs/heads/master` without deleting it; a pull
+request must be closed and merged into `master`. If an existing installation
+returns an empty 200 response, confirm that it is serving the current
+`public/githook.php` and that the web server and cron use the same checkout.
+Check `var/log/githook.log` for queued requests and PHP-FPM's error log for
+write errors. The request can be consumed as soon as cron runs.
+
 - `git pull`
 - `composer install`
 - Doctrine migrations

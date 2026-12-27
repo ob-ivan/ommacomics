@@ -40,6 +40,8 @@ $deploy = ($event === 'push'
         && ($payload['pull_request']['merged'] ?? false) === true
         && ($payload['pull_request']['base']['ref'] ?? '') === 'master');
 
+header('Content-Type: text/plain; charset=utf-8');
+
 if ($deploy) {
     if (!is_dir(LOG_DIR) && !mkdir(LOG_DIR, 0775, true) && !is_dir(LOG_DIR)) {
         http_response_code(500);
@@ -50,4 +52,11 @@ if ($deploy) {
         exit;
     }
     file_put_contents(LOG_DIR . '/githook.log', '[' . date('Y-m-d H:i:s') . '] Deployment requested by ' . $event . "\n", FILE_APPEND | LOCK_EX);
+    echo "Deployment requested.\n";
+} elseif ($event === 'push') {
+    echo "Ignored: push must update refs/heads/master without deleting it.\n";
+} elseif ($event === 'pull_request') {
+    echo "Ignored: pull request must be closed and merged into master.\n";
+} else {
+    echo "Ignored: unsupported or missing X-GitHub-Event header.\n";
 }
