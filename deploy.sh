@@ -10,6 +10,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 REQUEST_PATH="$DIR/var/deploy.request"
 LOCK_PATH="$DIR/var/deploy.lock"
 
+# If no request has been made, take no action. This is not an error.
 [ -f "$REQUEST_PATH" ] || exit 0
 
 (
@@ -20,6 +21,7 @@ LOCK_PATH="$DIR/var/deploy.lock"
 
     echo "Deployment started at [$(date)]"
 
+    # If a command fails, fix the problem and create var/deploy.request to retry.
     # Commands to run
     echo "Deployment runs git-pull at [$(date)]"
     git pull
