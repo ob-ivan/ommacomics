@@ -23,6 +23,8 @@ A web-comics hosting engine.
   the **push** and **pull request** events. JSON and form-encoded deliveries
   are supported. GitHub sends a push event when a merge updates master; the
   pull request event also covers merged pull requests targeting master.
+  HTTP (`http://<your-host>/githook.php`) also works if HTTPS is unavailable,
+  but exposes deliveries to observation and replay; HTTPS is recommended.
 - Set a strong webhook secret in GitHub and make the same value available as
   `GITHUB_WEBHOOK_SECRET` to PHP-FPM (or the web server running PHP). Configure
   it outside this repository and restart the service. Missing or invalid
